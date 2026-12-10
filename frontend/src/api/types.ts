@@ -204,3 +204,17 @@ export interface ScheduleCell {
   day: ScheduleDay
   slot: number
 }
+
+export interface ScheduleRule {
+  kind: 'teacher_unavailable'
+  teacherId: string
+  teacherName: string
+  day: ScheduleDay
+  slot: number
+}
+
+export interface RemarkResult {
+  text: string
+  rule: ScheduleRule | null
+  reason?: string
+}

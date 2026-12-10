@@ -2,6 +2,7 @@ import type {
   Assignment,
   LessonKind,
   ScheduleDay,
+  ScheduleRule,
   ScheduleVersion,
   StructureVersion,
   UnplacedLesson,
@@ -81,6 +82,9 @@ export function lessonsOf(version: StructureVersion): LessonDraft[] {
 }
 
 let assignmentSequence = 0
+let scheduleSequence = 0
+
+const nextScheduleId = () => `sch-${++scheduleSequence}-${Date.now()}`
 
 /**
  * Жадный алгоритм (§5, базовый вариант): каждая пара идёт в свободную ячейку,
@@ -160,7 +164,7 @@ export function buildSchedule(version: StructureVersion, status: 'optimal' | 'fe
   }
 
   return {
-    id: `sch-${Date.now()}`,
+    id: nextScheduleId(),
     programId: version.programId,
     structureId: version.id,
     state: 'draft',
@@ -218,7 +222,7 @@ export function infeasible(version: StructureVersion): ScheduleVersion {
   const lessons = lessonsOf(version)
 
   return {
-    id: `sch-${Date.now()}`,
+    id: nextScheduleId(),
     programId: version.programId,
     structureId: version.id,
     state: 'draft',
@@ -248,4 +252,111 @@ export function infeasible(version: StructureVersion): ScheduleVersion {
       },
     ],
   }
+}
+
+export function findFreeCell(
+  placed: Assignment[],
+  assignment: Assignment,
+  avoid?: { day: ScheduleDay; slot: number },
+) {
+  for (const week of ['odd', 'even'] as const) {
+    for (const day of days) {
+      for (const slot of slots) {
+        if (avoid && day === avoid.day && slot === avoid.slot) continue
+        if (week === assignment.week && day === assignment.day && slot === assignment.slot) continue
+        const clash = placed.some(
+          (other) =>
+            other.week === week &&
+            other.day === day &&
+            other.slot === slot &&
+            (other.teacherId === assignment.teacherId ||
+              other.roomId === assignment.roomId ||
+              other.groupIds.some((group) => assignment.groupIds.includes(group))),
+        )
+        if (!clash) return { week, day, slot }
+      }
+    }
+  }
+  return null
+}
+
+/** Применение правила: нарушающие пары переезжают, закреплённые остаются на месте. */
+export function withRule(schedule: ScheduleVersion, rule: ScheduleRule): ScheduleVersion {
+  const placed: Assignment[] = []
+  const unplaced = [...schedule.unplaced]
+
+  for (const assignment of schedule.assignments) {
+    const violates =
+      !assignment.pinned &&
+      assignment.teacherId === rule.teacherId &&
+      assignment.day === rule.day &&
+      assignment.slot === rule.slot
+
+    if (!violates) {
+      placed.push(assignment)
+      continue
+    }
+
+    const free = findFreeCell(placed, assignment, { day: rule.day, slot: rule.slot })
+    if (free) {
+      placed.push({ ...assignment, ...free })
+    } else {
+      unplaced.push({
+        id: `un-rule-${assignment.id}`,
+        disciplineName: assignment.disciplineName,
+        topicName: assignment.topicName,
+        kind: assignment.kind,
+        groupNames: assignment.groupNames,
+        reason: 'Правило не оставило свободной пары',
+      })
+    }
+  }
+
+  return {
+    ...schedule,
+    id: nextScheduleId(),
+    updatedAt: new Date().toISOString(),
+    status: unplaced.length === 0 ? 'optimal' : 'feasible',
+    assignments: placed,
+    unplaced,
+    warnings:
+      unplaced.length === 0
+        ? []
+        : [
+            {
+              id: 'soft-unplaced',
+              severity: 'soft',
+              text: `Не размещено занятий: ${unplaced.length}`,
+              assignmentId: null,
+            },
+          ],
+  }
+}
+
+const dayWords: Record<string, ScheduleDay> = {
+  понедельник: 'mon',
+  вторник: 'tue',
+  среда: 'wed',
+  среду: 'wed',
+  четверг: 'thu',
+  пятница: 'fri',
+  пятницу: 'fri',
+  суббота: 'sat',
+}
+
+export function recognize(schedule: ScheduleVersion, text: string): ScheduleRule | null {
+  const lower = text.toLowerCase()
+  const teachers = new Map<string, string>()
+  for (const assignment of schedule.assignments) teachers.set(assignment.teacherId, assignment.teacherName)
+
+  const teacher = [...teachers.entries()].find(([, name]) =>
+    lower.includes(name.toLowerCase().split(' ')[0].toLowerCase()),
+  )
+  if (!teacher) return null
+
+  const day = Object.entries(dayWords).find(([word]) => lower.includes(word))?.[1] ?? 'tue'
+  const pairMatch = /пар[ауые]?\s*(\d)/.exec(lower) ?? /(\d)\s*пар/.exec(lower)
+  const slot = pairMatch ? Number(pairMatch[1]) : 3
+
+  return { kind: 'teacher_unavailable', teacherId: teacher[0], teacherName: teacher[1], day, slot }
 }

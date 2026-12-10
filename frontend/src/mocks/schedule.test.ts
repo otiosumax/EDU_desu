@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StructureVersion } from '../api/types'
 import { buildDiscipline, type PlanDiscipline } from '../domain/structure'
-import { buildSchedule, lessonsOf } from './schedule'
+import { buildSchedule, lessonsOf, withRule } from './schedule'
 
 const plan: PlanDiscipline = {
   id: 'disc-test',
@@ -55,6 +55,31 @@ describe('buildSchedule', () => {
         }
       }
     }
+  })
+
+  it('правило уводит пары преподавателя из запрещённой ячейки', () => {
+    const schedule = buildSchedule(version)
+    const sample = schedule.assignments[0]
+    const rule = {
+      kind: 'teacher_unavailable' as const,
+      teacherId: sample.teacherId,
+      teacherName: sample.teacherName,
+      day: sample.day,
+      slot: sample.slot,
+    }
+
+    const next = withRule(schedule, rule)
+    const left = next.assignments.filter(
+      (assignment) =>
+        assignment.teacherId === rule.teacherId &&
+        assignment.day === rule.day &&
+        assignment.slot === rule.slot &&
+        !assignment.pinned,
+    )
+
+    expect(next.id).not.toBe(schedule.id)
+    expect(left).toHaveLength(0)
+    expect(next.assignments).toHaveLength(schedule.assignments.length)
   })
 
   it('раскладывает обе недели цикла', () => {

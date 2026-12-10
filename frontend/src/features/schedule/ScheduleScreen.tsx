@@ -3,10 +3,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Segmented } from 'antd'
-import type { Assignment, ScheduleDay, WeekParity } from '../../api/types'
+import type { Assignment, RemarkResult, ScheduleDay, WeekParity } from '../../api/types'
 import { useJob } from '../../api/queries/jobs'
 import { useProgram, useStructure } from '../../api/queries/structures'
-import { useBuildSchedule, useMoveAssignment, useSchedule, scheduleKey } from '../../api/queries/schedules'
+import {
+  exportSchedule,
+  useBuildSchedule,
+  useMoveAssignment,
+  useRecognizeRemark,
+  useRegenerate,
+  useSchedule,
+  scheduleKey,
+} from '../../api/queries/schedules'
 import { useAuth } from '../../auth/context'
 import { EmptyState, StatusText, VersionTag } from '../../shared/Surfaces'
 import { Key, KeyLink } from '../../shared/Key'
@@ -46,6 +54,22 @@ export function ScheduleScreen({ programId }: { programId: string }) {
 
   const [moving, setMoving] = useState<Assignment | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
+
+  const [remark, setRemark] = useState('')
+  const [recognized, setRecognized] = useState<RemarkResult | null>(null)
+  const [remarkError, setRemarkError] = useState<'noRule' | 'failed' | null>(null)
+  const [regenJobId, setRegenJobId] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+
+  const recognize = useRecognizeRemark(version?.id ?? '')
+  const regenerate = useRegenerate(version?.id ?? '')
+  const regenJob = useJob<{ scheduleId: string }>(regenJobId)
+  const regenStatus = regenJob.data?.status
+  const regenerating = regenJobId !== null && (regenStatus === 'queued' || regenStatus === 'running' || regenJob.isPending)
+
+  useEffect(() => {
+    if (regenStatus === 'done') void queryClient.invalidateQueries({ queryKey: scheduleKey(programId) })
+  }, [regenStatus, programId, queryClient])
 
   const setWeek = useCallback(
     (next: WeekParity) => {
@@ -135,6 +159,44 @@ export function ScheduleScreen({ programId }: { programId: string }) {
     setMoving(null)
   }
 
+  const parseRemark = async () => {
+    setRemarkError(null)
+    try {
+      const result = await recognize.mutateAsync(remark)
+      if (!result.rule) {
+        setRemarkError('noRule')
+        return
+      }
+      setRecognized(result)
+    } catch {
+      setRemarkError('failed')
+    }
+  }
+
+  const confirmRule = async () => {
+    if (!recognized?.rule) return
+    try {
+      const response = await regenerate.mutateAsync(recognized.rule)
+      setRegenJobId(response.jobId)
+      setRecognized(null)
+      setRemark('')
+    } catch {
+      setRemarkError('failed')
+    }
+  }
+
+  const doExport = async () => {
+    if (!version) return
+    setExporting(true)
+    try {
+      await exportSchedule(version.id)
+    } catch {
+      setMoveError(t('export.failed'))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const title = program.data?.title ?? t('title')
   const meta = [program.data ? `${program.data.direction}, ${program.data.year}` : null, version ? tc(`version.${version.state}`) : null]
     .filter(Boolean)
@@ -149,10 +211,15 @@ export function ScheduleScreen({ programId }: { programId: string }) {
         title={title}
         meta={meta}
         actions={
-          canBuild ? (
-            <Key variant="primary" onClick={() => void start()} loading={build.isPending || building}>
-              {t('empty.action')}
-            </Key>
+          version || canBuild ? (
+            <>
+              {version ? <KeyLink to={`/programs/${programId}/versions`}>{t('toVersions')}</KeyLink> : null}
+              {canBuild ? (
+                <Key variant="primary" onClick={() => void start()} loading={build.isPending || building}>
+                  {t('empty.action')}
+                </Key>
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -312,6 +379,12 @@ export function ScheduleScreen({ programId }: { programId: string }) {
                   <dd className="mono">{version.unplaced.length}</dd>
                 </div>
               </dl>
+
+              <div className="schedule__actions">
+                <Key size="sm" loading={exporting} onClick={() => void doExport()}>
+                  {t('export.action')}
+                </Key>
+              </div>
             </section>
 
             <section className="schedule__panel" aria-labelledby="unplaced-title">
@@ -358,6 +431,68 @@ export function ScheduleScreen({ programId }: { programId: string }) {
                   ))}
                 </div>
               )}
+            </section>
+
+            <section className="schedule__panel" aria-labelledby="remark-title">
+              <h2 className="panel-title" id="remark-title">
+                {t('remark.title')}
+              </h2>
+
+              {recognized?.rule ? (
+                <div className="remark">
+                  <p className="remark__rule">
+                    {t('remark.rule', {
+                      teacher: recognized.rule.teacherName,
+                      day: t(`days.${recognized.rule.day}`),
+                      slot: recognized.rule.slot,
+                    })}
+                  </p>
+                  <div className="remark__actions">
+                    <Key size="sm" loading={regenerating} onClick={() => void confirmRule()}>
+                      {t('remark.confirm')}
+                    </Key>
+                    <Key size="sm" variant="quiet" onClick={() => setRecognized(null)}>
+                      {t('remark.cancel')}
+                    </Key>
+                  </div>
+                </div>
+              ) : (
+                <div className="remark">
+                  <label className="field__label" htmlFor="schedule-remark">
+                    {t('remark.label')}
+                  </label>
+                  <textarea
+                    id="schedule-remark"
+                    className="input remark__input"
+                    rows={3}
+                    value={remark}
+                    placeholder={t('remark.placeholder')}
+                    onChange={(event) => setRemark(event.target.value)}
+                  />
+                  {remarkError ? (
+                    <p className="form-error" role="alert">
+                      {remarkError === 'noRule' ? t('remark.noRule') : t('remark.failed')}
+                    </p>
+                  ) : null}
+                  <div className="remark__actions">
+                    <Key
+                      size="sm"
+                      loading={recognize.isPending}
+                      disabled={!remark.trim()}
+                      onClick={() => void parseRemark()}
+                    >
+                      {t('remark.parse')}
+                    </Key>
+                  </div>
+                </div>
+              )}
+
+              {regenerating ? (
+                <div className="job" role="status">
+                  <span className="job__line">{t('remark.rebuilding')}</span>
+                  <span className="job__bar" aria-hidden="true" />
+                </div>
+              ) : null}
             </section>
           </aside>
         </div>

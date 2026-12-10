@@ -630,6 +630,62 @@
 .account__login { font-weight: 500; font-size: var(--text-sm); }
 .account__role { font-size: var(--text-xs); color: var(--color-muted); }
 
+.schedule__actions { margin-block-start: var(--space-sm); display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+.remark { display: grid; gap: var(--space-xs); }
+.remark__input { min-height: 4rem; resize: vertical; font-size: var(--text-sm); }
+
+.remark__rule {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-input);
+  background: var(--color-accent-wash);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.remark__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+.versions__section {
+  display: grid;
+  gap: var(--space-sm);
+  padding-block: var(--space-lg);
+  border-block-end: var(--rule-hair) solid var(--color-rule);
+}
+
+.versions__section:last-of-type { border-block-end: 0; }
+
+.versions__structure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-md);
+  font-size: var(--text-sm);
+}
+
+.versions__date { font-size: var(--text-xs); color: var(--color-muted); }
+
+.versions__table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+
+.versions__table th {
+  padding-block: var(--space-xs);
+  border-block-end: var(--rule-hair) solid var(--color-rule-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-muted);
+  text-align: start;
+}
+
+.versions__table td { padding-block: var(--space-xs); border-block-end: var(--rule-hair) solid var(--color-rule); }
+
+.versions__check { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); color: var(--color-ink-2); }
+
+.versions__diff-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+
+.diff { font-size: var(--text-xs); }
+.diff--moved { color: var(--color-ink-2); }
+.diff--added { color: var(--color-accent); }
+.diff--removed { color: var(--color-error); }
+
 /* ---------- расписание ---------- */
 
 .schedule {
