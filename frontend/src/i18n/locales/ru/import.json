@@ -1,0 +1,44 @@
+{
+  "title": "Импорт из XLSX",
+  "meta": "Сначала проверка файла, потом запись валидных строк.",
+  "kind": "Справочник",
+  "choose": "Выберите файл XLSX",
+  "chooseHint": "Перетащите файл сюда или нажмите, чтобы выбрать.",
+  "check": "Проверить файл",
+  "checking": "Проверяем файл",
+  "importing": "Импортируем валидные строки",
+  "queued": "Файл в очереди",
+  "rows_one": "{{count}} строка",
+  "rows_few": "{{count}} строки",
+  "rows_many": "{{count}} строк",
+  "rows_other": "{{count}} строки",
+  "errorsCount_one": "{{count}} ошибка",
+  "errorsCount_few": "{{count}} ошибки",
+  "errorsCount_many": "{{count}} ошибок",
+  "errorsCount_other": "{{count}} ошибки",
+  "readyCount_one": "к импорту {{count}}",
+  "readyCount_few": "к импорту {{count}}",
+  "readyCount_many": "к импорту {{count}}",
+  "readyCount_other": "к импорту {{count}}",
+  "report": {
+    "columns": {
+      "row": "Строка",
+      "column": "Колонка",
+      "problem": "Что не так"
+    }
+  },
+  "commit": "Импортировать валидные строки",
+  "another": "Другой файл",
+  "done": {
+    "title": "Импорт завершён",
+    "line": "Записано {{imported}} из {{rows}} строк.",
+    "action": "Открыть справочник"
+  },
+  "error": {
+    "title": "Файл не обработан",
+    "line": "Загрузка не удалась. Проверьте формат и повторите.",
+    "action": "Повторить",
+    "type": "Нужен файл .xlsx."
+  },
+  "noRights": "Режим просмотра: импорт недоступен."
+}

@@ -1,0 +1,28 @@
+[
+ {
+  "shape": "app screen",
+  "theme": "Cobalt (by request)",
+  "axes": "light/grotesk-sans/cool",
+  "scope": "app",
+  "nav": "одна линия 56px, четыре раздела, ⌘K",
+  "signature": "сведение часов и сетка пар (фаза 6)",
+  "sections": [
+   "типографика",
+   "цвет",
+   "клавиши",
+   "поля",
+   "панели",
+   "таблица",
+   "статусы",
+   "предупреждения",
+   "пустое"
+  ],
+  "imagery": "none",
+  "photos": [],
+  "waived": [],
+  "entry": "phase 0: Cobalt tokens, Ant bridge, shell, styleguide",
+  "prompt": "frontend for program structure app, Cobalt, app screens",
+  "date": "2026-12-09",
+  "mode": "build"
+ }
+]

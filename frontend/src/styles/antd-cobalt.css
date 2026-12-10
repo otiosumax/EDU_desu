@@ -1,0 +1,34 @@
+/* Ant Design живёт в @layer antd (StyleProvider layer), поэтому всё здесь — unlayered
+   и побеждает без !important и без погони за специфичностью.
+   Сначала правьте токены: src/app/antd-theme.ts. */
+
+.table-skin .ant-table-container,
+.table-skin .ant-table-content,
+.table-skin .ant-table table { border: 0; }
+
+.table-skin .ant-table-cell { border-inline-end: 0; }
+
+.table-skin .ant-table-thead > tr > th::before { display: none; }
+
+.table-skin .ant-table-placeholder > td { border: 0; }
+
+.table-skin .ant-table-cell:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.ant-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ant-input:focus-visible,
+.ant-input-affix-wrapper:focus-within,
+.ant-select-focused .ant-select-selector {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
