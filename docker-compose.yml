@@ -1,0 +1,88 @@
+name: edu-desu
+
+services:
+  # SPA behind nginx. The only container with a published port: Caddy in
+  # ~/srv/caddy reverse-proxies its domain to 127.0.0.1:${WEB_PORT}.
+  web:
+    build:
+      context: ./frontend
+    image: edu-desu/web:latest
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # Go backend: API plus, eventually, the embedded SPA. Not published.
+  app:
+    profiles: ["backend"]
+    build:
+      context: ./backend
+    image: edu-desu/app:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ADDR: ":8080"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD:-}@db:5432/${POSTGRES_DB:-edu}?sslmode=disable"
+      SOLVER_URL: "http://solver:8000"
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  db:
+    profiles: ["backend"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edu}
+      POSTGRES_USER: ${POSTGRES_USER:-edu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  solver:
+    profiles: ["backend"]
+    build:
+      context: ./solver
+    image: edu-desu/solver:latest
+    expose:
+      - "8000"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/healthz")
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:

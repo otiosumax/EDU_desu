@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+test-results
+playwright-report
+e2e
+.hallmark
+.git
+.DS_Store
+*.local
+*.log
