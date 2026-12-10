@@ -172,7 +172,7 @@ export function CatalogScreen({ kind, canEdit }: { kind: CatalogKind; canEdit: b
                 {t('actions.availability')}
               </Key>
             ) : null}
-            <Key size="sm" variant="quiet" className="key--danger" onClick={() => setDeleting(item)}>
+            <Key size="sm" variant="quiet" onClick={() => setDeleting(item)}>
               {t('actions.delete')}
             </Key>
           </div>

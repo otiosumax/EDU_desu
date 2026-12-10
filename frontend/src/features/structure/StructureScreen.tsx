@@ -361,27 +361,27 @@ export function StructureScreen({ programId }: { programId: string }) {
                   {t('approve.blocked')}
                 </p>
               ) : null}
-            </section>
 
-            <section className="warnings-block" aria-label={t('warnings.title')}>
-              <h2 className="warnings-block__title">{t('warnings.title')}</h2>
-              {version.warnings.length === 0 ? (
-                <p className="warnings-block__empty">{t('warnings.empty')}</p>
-              ) : (
-                <div className="warnings">
-                  {version.warnings.map((warning) => (
-                    <div
-                      key={warning.id}
-                      className={warning.severity === 'hard' ? 'warning warning--hard' : 'warning'}
-                    >
-                      <span className="warning__sev">
-                        {warning.severity === 'hard' ? t('warnings.hard') : t('warnings.soft')}
-                      </span>
-                      <span className="warning__text">{warning.text}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="version-panel__warn">
+                <h3 className="version-panel__subtitle">{t('warnings.title')}</h3>
+                {version.warnings.length === 0 ? (
+                  <p className="warnings-block__empty">{t('warnings.empty')}</p>
+                ) : (
+                  <div className="warnings">
+                    {version.warnings.map((warning) => (
+                      <div
+                        key={warning.id}
+                        className={warning.severity === 'hard' ? 'warning warning--hard' : 'warning'}
+                      >
+                        <span className="warning__sev">
+                          {warning.severity === 'hard' ? t('warnings.hard') : t('warnings.soft')}
+                        </span>
+                        <span className="warning__text">{warning.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </section>
           </aside>
         </div>

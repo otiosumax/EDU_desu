@@ -117,7 +117,11 @@ export default function Versions() {
 
         {versions.isSuccess && versions.data.length > 0 ? (
           <>
-            <p className="schedule__empty">{t('schedules.hint')}</p>
+            {versions.data.length > 1 ? (
+              <p className="schedule__empty">{t('schedules.hint')}</p>
+            ) : (
+              <p className="schedule__empty">{t('schedules.single')}</p>
+            )}
             <div className="table-skin">
               <table className="versions__table">
                 <thead>
@@ -145,14 +149,16 @@ export default function Versions() {
                         </Key>
                       </td>
                       <td>
-                        <label className="versions__check">
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(version.id)}
-                            onChange={() => toggle(version.id)}
-                          />
-                          <span>{t('schedules.compare')}</span>
-                        </label>
+                        {versions.data.length > 1 ? (
+                          <label className="versions__check">
+                            <input
+                              type="checkbox"
+                              checked={selected.includes(version.id)}
+                              onChange={() => toggle(version.id)}
+                            />
+                            <span>{t('schedules.compare')}</span>
+                          </label>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

@@ -9,6 +9,8 @@ import { Key } from '../shared/Key'
 
 type ErrorKind = 'empty' | 'invalid' | 'rate' | 'offline' | null
 
+const COMMAND = 'server reset-password'
+
 export default function Login() {
   const { t } = useTranslation('auth')
   const { status, notice, login } = useAuth()
@@ -22,6 +24,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ErrorKind>(null)
   const [wait, setWait] = useState(0)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (status === 'authed') navigate(target, { replace: true })
@@ -131,7 +134,27 @@ export default function Login() {
           </div>
         </form>
 
-        <p className="auth__note">{t('resetNote')}</p>
+        <div className="auth__reset">
+          <p className="auth__note">{t('resetNote')}</p>
+          <div className="cmd-row">
+            <code className="cmd">{COMMAND}</code>
+            <Key
+              size="sm"
+              variant="quiet"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(COMMAND)
+                  .then(() => {
+                    setCopied(true)
+                    window.setTimeout(() => setCopied(false), 2000)
+                  })
+                  .catch(() => undefined)
+              }}
+            >
+              {copied ? t('copied') : t('copy')}
+            </Key>
+          </div>
+        </div>
         <p className="auth__build mono">{import.meta.env.MODE}</p>
       </main>
     </div>

@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Pagination, Segmented } from 'antd'
 import { usePrograms } from '../../api/queries/programs'
+import { useMediaQuery } from '../../shared/useMediaQuery'
 import { EmptyState } from '../../shared/Surfaces'
 import { Key } from '../../shared/Key'
+import { ProgramsList } from './ProgramsList'
 import { ProgramsTable } from './ProgramsTable'
 import { TableSkeleton } from './TableSkeleton'
 
@@ -16,6 +18,7 @@ export function ProgramsScreen({ canCreate, onCreate }: { canCreate: boolean; on
   const state = params.get('state') ?? 'all'
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1)
 
+  const compact = useMediaQuery('(max-width: 40rem)')
   const [draft, setDraft] = useState(search)
 
   // Адрес — источник истины: ввод пишется в него с задержкой, а «назад» возвращает текст в поле.
@@ -124,7 +127,7 @@ export function ProgramsScreen({ canCreate, onCreate }: { canCreate: boolean; on
 
       {query.isSuccess && items.length > 0 ? (
         <>
-          <ProgramsTable items={items} />
+          {compact ? <ProgramsList items={items} /> : <ProgramsTable items={items} />}
           <div className="registry__foot">
             <span className="registry__count">{t('count', { count: total })}</span>
             {total > 20 ? (

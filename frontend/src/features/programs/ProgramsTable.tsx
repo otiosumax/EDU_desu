@@ -36,6 +36,7 @@ export function ProgramsTable({ items }: { items: Program[] }) {
       dataIndex: 'year',
       width: 90,
       className: 'mono-cell',
+      responsive: ['md'],
     },
     {
       title: t('columns.structure'),
@@ -52,6 +53,7 @@ export function ProgramsTable({ items }: { items: Program[] }) {
       title: t('columns.schedule'),
       dataIndex: 'schedule',
       width: 160,
+      responsive: ['md'],
       render: (_value, program) => {
         if (!program.schedule) return <span className="cell-empty">{t('none')}</span>
         if (isScheduleStale(program)) return <StatusText tone="hard">{t('stale')}</StatusText>
@@ -63,6 +65,7 @@ export function ProgramsTable({ items }: { items: Program[] }) {
       dataIndex: 'updatedAt',
       width: 140,
       className: 'mono-cell',
+      responsive: ['lg'],
       render: (value: string) => dateFormat.format(new Date(value)),
     },
   ]

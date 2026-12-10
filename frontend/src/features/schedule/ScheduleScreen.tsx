@@ -16,10 +16,12 @@ import {
   scheduleKey,
 } from '../../api/queries/schedules'
 import { useAuth } from '../../auth/context'
+import { useMediaQuery } from '../../shared/useMediaQuery'
 import { EmptyState, StatusText, VersionTag } from '../../shared/Surfaces'
 import { Key, KeyLink } from '../../shared/Key'
 import { PageHead } from '../../shared/PageHead'
 import { MoveDialog } from './MoveDialog'
+import { ScheduleAgenda } from './ScheduleAgenda'
 import { ScheduleGrid } from './ScheduleGrid'
 
 const statusTone = { optimal: 'ok', feasible: 'neutral', infeasible: 'hard', unknown: 'neutral' } as const
@@ -30,6 +32,7 @@ export function ScheduleScreen({ programId }: { programId: string }) {
   const { can } = useAuth()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
+  const compact = useMediaQuery('(max-width: 60rem)')
 
   const program = useProgram(programId)
   const structure = useStructure(programId)
@@ -346,15 +349,26 @@ export function ScheduleScreen({ programId }: { programId: string }) {
               ) : null}
             </div>
 
-            <div className="gridwrap">
-              <ScheduleGrid
+            <p className="grid__legend">{t('legend')}</p>
+
+            {compact ? (
+              <ScheduleAgenda
                 version={version}
                 week={week}
                 focus={focus}
                 onOpen={(assignment) => setMoving(assignment)}
-                onDrop={(assignmentId, day, slot) => void drop(assignmentId, day, slot)}
               />
-            </div>
+            ) : (
+              <div className="gridwrap">
+                <ScheduleGrid
+                version={version}
+                week={week}
+                focus={focus}
+                onOpen={(assignment) => setMoving(assignment)}
+                  onDrop={(assignmentId, day, slot) => void drop(assignmentId, day, slot)}
+                />
+              </div>
+            )}
           </div>
 
           <aside className="schedule__side">
@@ -492,6 +506,12 @@ export function ScheduleScreen({ programId }: { programId: string }) {
                   <span className="job__line">{t('remark.rebuilding')}</span>
                   <span className="job__bar" aria-hidden="true" />
                 </div>
+              ) : null}
+
+              {regenStatus === 'failed' || regenJob.isError ? (
+                <p className="form-error" role="alert">
+                  {t('remark.rebuildFailed')}
+                </p>
               ) : null}
             </section>
           </aside>

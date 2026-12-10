@@ -5,6 +5,31 @@
   "axes": "light/grotesk-sans/cool",
   "scope": "app",
   "nav": "одна линия 56px, четыре раздела, ⌘K",
+  "signature": "сетка пар с лотком неразмещённого и сведение часов",
+  "sections": [
+   "вход",
+   "реестр программ",
+   "структура",
+   "расписание",
+   "версии",
+   "справочники",
+   "импорт",
+   "стилгайд"
+  ],
+  "imagery": "none",
+  "photos": [],
+  "waived": [],
+  "entry": "phase 8: sweep 0 FAIL, e2e 7.6s, finish review 8/8 resolved",
+  "prompt": "frontend for program structure app, Cobalt, app screens",
+  "date": "2026-12-10",
+  "mode": "build"
+ },
+ {
+  "shape": "app screen",
+  "theme": "Cobalt (by request)",
+  "axes": "light/grotesk-sans/cool",
+  "scope": "app",
+  "nav": "одна линия 56px, четыре раздела, ⌘K",
   "signature": "сведение часов и сетка пар (фаза 6)",
   "sections": [
    "типографика",
