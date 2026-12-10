@@ -39,8 +39,9 @@ npm run build    # tsc -b && vite build, результат встраивает
 
 В dev доступен `/styleguide` — примитивы Cobalt во всех состояниях. В прод-сборку маршрут не попадает.
 
-В dev-режиме API подменён MSW: бэкенда ещё нет. Демо-вход — `admin` / `cobalt-demo-2026`.
-Отключается через `VITE_USE_MOCKS=0`; сценарии переключаются из консоли:
+API подменён MSW и в разработке, и в собранном приложении: данные пока только мок-овые, поэтому
+контейнер `web` тоже работает на них. Отключается только явной сборкой с `VITE_USE_MOCKS=0`.
+Демо-вход — `admin` / `cobalt-demo-2026`; сценарии переключаются из консоли:
 `localStorage.setItem('msw:scenario', 'expired' | 'forbidden' | 'offline' | 'session-expiring' | 'api-error' | 'slow' | 'empty' | 'llm-fail' | 'scheduler-fail' | 'schedule-infeasible' | 'schedule-tight')`.
 `llm-fail` и `scheduler-fail` имитируют недоступный сервис, `schedule-infeasible` — задачу без решения,
 `schedule-tight` — две пары, которым не хватило места.
