@@ -1,4 +1,4 @@
-import type { Discipline, PlanHours, StructureWarning, Topic } from '../api/types'
+import type { Discipline, PlanHours, Proposal, StructureWarning, Topic } from '../api/types'
 
 /**
  * Арифметика структуры (ARCHITECTURE §8.1). Чистые функции: их использует и экран,
@@ -69,6 +69,7 @@ export function buildDiscipline(plan: PlanDiscipline): Discipline {
         weight: topic.weight,
         ...counts,
         hours: topicHours(counts),
+        source: 'program' as const,
       }
     }),
   }
@@ -94,6 +95,22 @@ export function redistributeDiscipline(discipline: Discipline): Discipline {
       return { ...topic, ...counts, hours: topicHours(counts) }
     }),
   }
+}
+
+/** Применение предложения модели: веса меняются, занятия пересобираются, источник — модель. */
+export function applyProposal(discipline: Discipline, proposal: Proposal): Discipline {
+  const weights = new Map(proposal.topics.map((topic) => [topic.topicId, topic.weight]))
+
+  const withWeights: Discipline = {
+    ...discipline,
+    topics: discipline.topics.map((topic) => {
+      const weight = weights.get(topic.id)
+      if (weight === undefined) return topic
+      return { ...topic, weight: Math.max(1, weight), source: 'model' }
+    }),
+  }
+
+  return redistributeDiscipline(withWeights)
 }
 
 const typeLabels = { lecture: 'лекции', seminar: 'семинары', practice: 'практики' } as const

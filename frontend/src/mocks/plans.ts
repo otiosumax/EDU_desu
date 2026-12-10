@@ -52,6 +52,19 @@ export const plans: Record<string, PlanDiscipline[]> = {
       ],
     },
   ],
+  'p-6': [
+    {
+      id: 'disc-bi',
+      name: 'Бизнес-информатика',
+      code: 'БИ-01',
+      hours: { lecture: 10, seminar: 10, practice: 0, independent: 20 },
+      topics: [
+        { name: 'Процессы', weight: 2 },
+        { name: 'Данные', weight: 2 },
+        { name: 'Модели', weight: 1 },
+      ],
+    },
+  ],
   'p-4': [
     {
       id: 'disc-dm',

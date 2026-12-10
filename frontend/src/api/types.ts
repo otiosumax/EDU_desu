@@ -80,6 +80,8 @@ export interface PlanHours {
   independent: number
 }
 
+export type TopicSource = 'program' | 'model' | 'manual'
+
 export interface Topic {
   id: string
   name: string
@@ -89,6 +91,7 @@ export interface Topic {
   practice: number
   independent: number
   hours: number
+  source: TopicSource
 }
 
 export interface Discipline {
@@ -107,6 +110,22 @@ export interface StructureWarning {
   text: string
 }
 
+export interface ProposalTopic {
+  topicId: string
+  weight: number
+  rationale: string
+}
+
+export interface Proposal {
+  id: string
+  disciplineId: string
+  model: string
+  promptVersion: string
+  remark: string | null
+  createdAt: string
+  topics: ProposalTopic[]
+}
+
 export interface StructureVersion {
   id: string
   programId: string
@@ -114,6 +133,7 @@ export interface StructureVersion {
   updatedAt: string
   disciplines: Discipline[]
   warnings: StructureWarning[]
+  proposals: Proposal[]
 }
 
 export interface TopicPatch {
@@ -127,4 +147,60 @@ export interface TopicPatch {
 export interface DisciplinePatch {
   id: string
   topics: TopicPatch[]
+}
+
+export type WeekParity = 'odd' | 'even'
+export type ScheduleDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
+export type LessonKind = 'lecture' | 'seminar' | 'practice'
+export type SolverStatus = 'optimal' | 'feasible' | 'infeasible' | 'unknown'
+
+export interface Assignment {
+  id: string
+  disciplineId: string
+  disciplineName: string
+  topicName: string
+  kind: LessonKind
+  groupIds: string[]
+  groupNames: string[]
+  teacherId: string
+  teacherName: string
+  roomId: string | null
+  roomName: string | null
+  week: WeekParity
+  day: ScheduleDay
+  slot: number
+  pinned: boolean
+}
+
+export interface UnplacedLesson {
+  id: string
+  disciplineName: string
+  topicName: string
+  kind: LessonKind
+  groupNames: string[]
+  reason: string
+}
+
+export interface ScheduleWarning {
+  id: string
+  severity: 'hard' | 'soft'
+  text: string
+  assignmentId: string | null
+}
+
+export interface ScheduleVersion {
+  id: string
+  programId: string
+  structureId: string
+  state: 'draft' | 'approved' | 'archived'
+  status: SolverStatus
+  updatedAt: string
+  assignments: Assignment[]
+  unplaced: UnplacedLesson[]
+  warnings: ScheduleWarning[]
+}
+
+export interface ScheduleCell {
+  day: ScheduleDay
+  slot: number
 }

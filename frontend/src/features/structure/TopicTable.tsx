@@ -36,21 +36,27 @@ export function TopicTable({ topics, editable, onChange }: TopicTableProps) {
       dataIndex: 'name',
       render: (_value, topic) => <span className="topic-table__name">{topic.name}</span>,
     },
-    { title: t('columns.weight'), dataIndex: 'weight', width: 96, render: (_v, topic) => numberCell(topic, 'weight') },
-    { title: t('columns.lecture'), dataIndex: 'lecture', width: 96, render: (_v, topic) => numberCell(topic, 'lecture') },
-    { title: t('columns.seminar'), dataIndex: 'seminar', width: 96, render: (_v, topic) => numberCell(topic, 'seminar') },
-    { title: t('columns.practice'), dataIndex: 'practice', width: 96, render: (_v, topic) => numberCell(topic, 'practice') },
+    { title: t('columns.weight'), dataIndex: 'weight', width: 84, render: (_v, topic) => numberCell(topic, 'weight') },
+    { title: t('columns.lecture'), dataIndex: 'lecture', width: 84, render: (_v, topic) => numberCell(topic, 'lecture') },
+    { title: t('columns.seminar'), dataIndex: 'seminar', width: 84, render: (_v, topic) => numberCell(topic, 'seminar') },
+    { title: t('columns.practice'), dataIndex: 'practice', width: 84, render: (_v, topic) => numberCell(topic, 'practice') },
     {
       title: t('columns.independent'),
       dataIndex: 'independent',
-      width: 104,
+      width: 92,
       render: (value: number) => <span className="topic-table__num">{value}</span>,
     },
     {
       title: t('columns.hours'),
       dataIndex: 'hours',
-      width: 104,
+      width: 88,
       render: (value: number) => <span className="topic-table__num topic-table__hours">{value}</span>,
+    },
+    {
+      title: t('columns.source'),
+      dataIndex: 'source',
+      width: 104,
+      render: (value: string) => <span className="topic-table__source">{t(`sources.${value}`)}</span>,
     },
   ]
 
@@ -62,7 +68,7 @@ export function TopicTable({ topics, editable, onChange }: TopicTableProps) {
         pagination={false}
         dataSource={topics}
         columns={columns}
-        scroll={{ x: 760 }}
+        scroll={{ x: 720 }}
       />
     </div>
   )

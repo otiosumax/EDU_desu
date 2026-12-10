@@ -33,6 +33,10 @@ export const router = createBrowserRouter([
                   ]
                 : []),
               {
+                path: 'programs/:id/schedule',
+                lazy: async () => ({ Component: (await import('../routes/ProgramSchedule')).default }),
+              },
+              {
                 path: 'programs/:id/structure',
                 lazy: async () => ({ Component: (await import('../routes/ProgramStructure')).default }),
               },

@@ -4,6 +4,7 @@ import { programs } from './programs'
 import { catalogHandlers } from './catalogHandlers'
 import { structureHandlers } from './structureHandlers'
 import { jobHandlers } from './jobHandlers'
+import { scheduleHandlers } from './scheduleHandlers'
 import { importHandlers } from './importHandlers'
 
 // Демо-учётка макета. Настоящий администратор создаётся командой server create-admin.
@@ -171,6 +172,7 @@ export const handlers = [
   ...catalogHandlers,
   ...importHandlers,
   ...structureHandlers,
+  ...scheduleHandlers,
   ...jobHandlers,
 
   http.all('/api/*', ({ request }) => {

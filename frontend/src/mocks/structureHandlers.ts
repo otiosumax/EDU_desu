@@ -1,12 +1,51 @@
 import { delay, http, HttpResponse } from 'msw'
-import type { Discipline, DisciplinePatch, StructureVersion } from '../api/types'
-import { buildDiscipline, computeWarnings, redistributeDiscipline, topicHours } from '../domain/structure'
+import type { Discipline, DisciplinePatch, Proposal, StructureVersion } from '../api/types'
+import { applyProposal, buildDiscipline, computeWarnings, redistributeDiscipline, topicHours } from '../domain/structure'
 import { plans } from './plans'
 import { startJob } from './jobs'
 import { programs } from './programs'
 
 const versions = new Map<string, StructureVersion>()
 let sequence = 0
+let proposalSequence = 0
+
+const reasons = [
+  'тема опирается на предыдущую и требует разбора на семинаре',
+  'ключевая тема модуля, вес выше среднего',
+  'материал обзорный, хватает одной пары',
+  'тема практическая, нужен тренажёр на занятии',
+]
+
+/** Ответ модели: веса по темам и обоснование. Мок детерминирован, кроме замечания. */
+function propose(discipline: Discipline, remark: string | null): Proposal {
+  const topics = discipline.topics.map((topic, index) => {
+    const stem = topic.name.toLowerCase().slice(0, 4)
+    const named = remark ? remark.toLowerCase().includes(stem) : false
+    const weight = remark
+      ? named
+        ? topic.weight + 2
+        : topic.weight
+      : Math.max(1, topic.weight + (index % 2 === 0 ? 1 : 0))
+
+    const rationale = remark
+      ? named
+        ? `Тема упомянута в замечании: вес увеличен до ${weight}.`
+        : `Замечание тему не касается: вес остаётся ${weight}.`
+      : `«${topic.name}»: ${reasons[index % reasons.length]}.`
+
+    return { topicId: topic.id, weight: Math.max(1, weight), rationale }
+  })
+
+  return {
+    id: `pr-${++proposalSequence}`,
+    disciplineId: discipline.id,
+    model: 'deepseek-v4.1-flash',
+    promptVersion: 'v3',
+    remark,
+    createdAt: new Date().toISOString(),
+    topics,
+  }
+}
 
 function syncProgram(programId: string, version: StructureVersion) {
   const program = programs.find((entry) => entry.id === programId)
@@ -27,6 +66,7 @@ function makeVersion(programId: string): StructureVersion {
     updatedAt: new Date().toISOString(),
     disciplines,
     warnings: computeWarnings(disciplines),
+    proposals: [],
   }
 }
 
@@ -36,6 +76,11 @@ function seed() {
   approved.state = 'approved'
   approved.updatedAt = '2026-12-08T10:20:00Z'
   versions.set('p-1', approved)
+
+  const business = makeVersion('p-6')
+  business.state = 'approved'
+  business.updatedAt = '2026-12-01T08:15:00Z'
+  versions.set('p-6', business)
 
   const draft = makeVersion('p-3')
   draft.updatedAt = '2026-12-09T18:12:00Z'
@@ -54,6 +99,9 @@ function findByVersion(id: string): StructureVersion | undefined {
   return undefined
 }
 
+export const structureById = (id: string) => findByVersion(id)
+export const structureByProgram = (programId: string) => versions.get(programId)
+
 function applyPatches(disciplines: Discipline[], patches: DisciplinePatch[]) {
   for (const patch of patches) {
     const discipline = disciplines.find((entry) => entry.id === patch.id)
@@ -61,11 +109,18 @@ function applyPatches(disciplines: Discipline[], patches: DisciplinePatch[]) {
     for (const topicPatch of patch.topics) {
       const topic = discipline.topics.find((entry) => entry.id === topicPatch.id)
       if (!topic) continue
+      const changed =
+        topic.weight !== topicPatch.weight ||
+        topic.lecture !== topicPatch.lecture ||
+        topic.seminar !== topicPatch.seminar ||
+        topic.practice !== topicPatch.practice
+
       topic.weight = Math.max(1, Math.round(topicPatch.weight))
       topic.lecture = Math.max(0, Math.round(topicPatch.lecture))
       topic.seminar = Math.max(0, Math.round(topicPatch.seminar))
       topic.practice = Math.max(0, Math.round(topicPatch.practice))
       topic.hours = topicHours(topic)
+      if (changed) topic.source = 'manual'
     }
   }
 }
@@ -112,11 +167,22 @@ export const structureHandlers = [
       return HttpResponse.json({ message: 'approved version is read-only' }, { status: 409 })
     }
 
-    const body = (await request.json()) as { disciplines?: DisciplinePatch[]; redistribute?: boolean }
+    const body = (await request.json()) as {
+      disciplines?: DisciplinePatch[]
+      redistribute?: boolean
+      applyProposal?: string
+    }
+
     if (body.redistribute) {
       version.disciplines = version.disciplines.map(redistributeDiscipline)
     } else if (body.disciplines) {
       applyPatches(version.disciplines, body.disciplines)
+    } else if (body.applyProposal) {
+      const proposal = version.proposals.find((entry) => entry.id === body.applyProposal)
+      if (!proposal) return HttpResponse.json({ message: 'proposal not found' }, { status: 404 })
+      version.disciplines = version.disciplines.map((discipline) =>
+        discipline.id === proposal.disciplineId ? applyProposal(discipline, proposal) : discipline,
+      )
     }
 
     version.warnings = computeWarnings(version.disciplines)
@@ -125,6 +191,38 @@ export const structureHandlers = [
 
     await delay(200)
     return HttpResponse.json(version)
+  }),
+
+  http.post('/api/structures/:id/disciplines/:disciplineId/proposals', async ({ params, request }) => {
+    const version = findByVersion(String(params.id))
+    if (!version) return HttpResponse.json({ message: 'not found' }, { status: 404 })
+    if (version.state !== 'draft') {
+      return HttpResponse.json({ message: 'approved version is read-only' }, { status: 409 })
+    }
+
+    const discipline = version.disciplines.find((entry) => entry.id === params.disciplineId)
+    if (!discipline) return HttpResponse.json({ message: 'discipline not found' }, { status: 404 })
+
+    const body = (await request.json().catch(() => ({}))) as { remark?: string }
+    const remark = body.remark?.trim() || null
+
+    const jobId = startJob({
+      thresholdMs: 2400,
+      run: () => {
+        if (localStorage.getItem('msw:scenario') === 'llm-fail') {
+          throw new Error('model unavailable')
+        }
+        const proposal = propose(discipline, remark)
+        version.proposals = [
+          ...version.proposals.filter((entry) => entry.disciplineId !== discipline.id),
+          proposal,
+        ]
+        version.updatedAt = new Date().toISOString()
+        return { proposalId: proposal.id }
+      },
+    })
+
+    return HttpResponse.json({ jobId }, { status: 202 })
   }),
 
   http.post('/api/structures/:id/approve', async ({ params }) => {

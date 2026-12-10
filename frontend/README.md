@@ -23,20 +23,22 @@ npm run build    # tsc -b && vite build, результат встраивает
 Прокси настроен с `changeOrigin: false`: `http.CrossOriginProtection` сравнивает `Origin` браузера с
 `Host`, и подмена хоста отклоняет любой POST. Запросы всегда same-origin, абсолютных адресов в клиенте нет.
 
-| Скрипт | Что делает |
-|---|---|
-| `npm run dev` | dev-сервер; перед запуском пересобирает семена Ant из токенов |
-| `npm run build` | проверка типов и сборка |
-| `npm run lint` | oxlint |
+| Скрипт                 | Что делает                                                     |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run dev`          | dev-сервер; перед запуском пересобирает семена Ant из токенов  |
+| `npm run build`        | проверка типов и сборка                                        |
+| `npm run lint`         | oxlint                                                         |
 | `npm run check:tokens` | падает, если `antd-seed.generated.ts` разошёлся с `tokens.css` |
-| `npm run check:i18n` | падает на кириллице вне `src/i18n` |
-| `npm run check` | все три проверки |
+| `npm run check:i18n`   | падает на кириллице вне `src/i18n`                             |
+| `npm run check`        | все три проверки                                               |
 
 В dev доступен `/styleguide` — примитивы Cobalt во всех состояниях. В прод-сборку маршрут не попадает.
 
 В dev-режиме API подменён MSW: бэкенда ещё нет. Демо-вход — `admin` / `cobalt-demo-2026`.
 Отключается через `VITE_USE_MOCKS=0`; сценарии переключаются из консоли:
-`localStorage.setItem('msw:scenario', 'expired' | 'forbidden' | 'offline' | 'session-expiring' | 'api-error' | 'slow' | 'empty')`.
+`localStorage.setItem('msw:scenario', 'expired' | 'forbidden' | 'offline' | 'session-expiring' | 'api-error' | 'slow' | 'empty' | 'llm-fail' | 'scheduler-fail' | 'schedule-infeasible' | 'schedule-tight')`.
+`llm-fail` и `scheduler-fail` имитируют недоступный сервис, `schedule-infeasible` — задачу без решения,
+`schedule-tight` — две пары, которым не хватило места.
 
 ## API
 
@@ -120,12 +122,18 @@ npm run build    # tsc -b && vite build, результат встраивает
 |---|---|
 | `GET /api/programs/{id}/structure` | текущая версия или `null` |
 | `POST /api/programs/{id}/structures` | запустить формирование, `202` + `jobId`; без учебного плана — `409` |
-| `PATCH /api/structures/{id}` | `{ disciplines: [{ id, topics: [{ id, weight, lecture, seminar, practice }] }] }` или `{ redistribute: true }`; правка только у `draft` |
+| `PATCH /api/structures/{id}` | `{ disciplines: [{ id, topics: [{ id, weight, lecture, seminar, practice }] }] }`, `{ redistribute: true }` или `{ applyProposal: id }`; правка только у `draft` |
+| `POST /api/structures/{id}/disciplines/{disciplineId}/proposals` | `{ remark?: string }` → `202` + `jobId`; ответ модели хранится в версии |
 | `POST /api/structures/{id}/approve` | утверждение (`draft → approved`); при жёстких нарушениях сверки — `409` |
 
 Часы по видам считает сервер: клиент присылает числа занятий, взамен получает пересчитанные часы и
 предупреждения валидатора. Утвердить версию с жёстким расхождением нельзя — интерфейс говорит об этом
 до нажатия.
+
+У каждой темы есть `source`: `program` (расчёт по учебному плану), `model` (веса приняты от модели) или
+`manual` (числа правил человек). Предложение модели показывает, какие веса она предлагает и почему;
+применение пересобирает занятия, само предложение остаётся в версии. Пока модель не ответила, версия и
+часы не меняются.
 
 Состояния версии: `draft → approved → archived`. Расписание строится только по утверждённой структуре;
 изменение структуры помечает связанные расписания устаревшими.
@@ -134,10 +142,15 @@ npm run build    # tsc -b && vite build, результат встраивает
 
 | Метод и путь | Назначение |
 |---|---|
-| `POST /api/structures/{id}/schedules` | запустить построение, `202` + `jobId` |
-| `PATCH /api/schedules/{id}/assignments/{aid}` | переместить или закрепить занятие |
+| `GET /api/programs/{id}/schedule` | текущая версия расписания или `null` |
+| `POST /api/structures/{id}/schedules` | построить по утверждённой структуре, `202` + `jobId`; неутверждённая — `409` |
+| `PATCH /api/schedules/{id}/assignments/{aid}` | `{ day, slot, pinned? }`; конфликт в ячейке — `409` |
 | `POST /api/schedules/{id}/remarks` | замечание; ответ содержит распознанное правило для подтверждения |
 | `GET /api/schedules/{id}/export.xlsx` | экспорт версии, файл в `Content-Disposition` |
+
+Версия расписания несёт статус solver'а: `optimal`, `feasible`, `infeasible`, `unknown` — интерфейс
+показывает их по-разному. Неразмещённые занятия приходят отдельным списком с причиной; при
+`infeasible` сетки нет, есть только жёсткие причины из предпроверок.
 
 Экспорт запрашивается fetch-blob: истёкшая сессия должна дать экран входа, а не голый JSON вместо файла.
 
@@ -170,8 +183,8 @@ src/
 
 ## Статус
 
-Фазы 0–4 готовы: токены Cobalt, мост Ant, локализация, shell, стилгайд; вход и доступ; реестр программ;
-справочники и импорт; структура программы — распределение часов по темам, сверка с планом,
-предупреждения, правка, утверждение.
+Фазы 0–6 готовы: токены Cobalt, мост Ant, локализация, shell, стилгайд; вход и доступ; реестр программ;
+справочники и импорт; структура программы; предложение модели; сетка расписания по неделям с
+перетаскиванием, проверкой конфликтов, лотком неразмещённого и статусами solver'а.
 
-Дальше — фаза 5: предложение модели, происхождение строки и повторная генерация.
+Дальше — фаза 7: версии, сравнение, замечания к расписанию и экспорт XLSX.

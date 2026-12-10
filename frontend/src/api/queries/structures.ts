@@ -53,6 +53,21 @@ export function useRedistribute(structureId: string) {
   )
 }
 
+export function usePropose(structureId: string, disciplineId: string) {
+  return useMutation({
+    mutationFn: (remark: string | null) =>
+      apiPost<{ jobId: string }>(`/structures/${structureId}/disciplines/${disciplineId}/proposals`, {
+        remark: remark ?? undefined,
+      }),
+  })
+}
+
+export function useApplyProposal(structureId: string) {
+  return useStructureMutation<{ proposalId: string }>(({ proposalId }) =>
+    apiPatch<StructureVersion>(`/structures/${structureId}`, { applyProposal: proposalId }),
+  )
+}
+
 export function useApproveStructure(structureId: string) {
   return useStructureMutation<void>(() =>
     apiPost<StructureVersion>(`/structures/${structureId}/approve`),

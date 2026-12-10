@@ -3,9 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
 import {
+  useApplyProposal,
   useApproveStructure,
   useGenerateStructure,
   useProgram,
+  usePropose,
   useRedistribute,
   useSaveStructure,
   useStructure,
@@ -16,10 +18,11 @@ import type { Discipline, DisciplinePatch, Topic } from '../../api/types'
 import { useAuth } from '../../auth/context'
 import { isBalanced, reconcile, topicHours, totals, type ReconcileType } from '../../domain/structure'
 import { EmptyState, VersionTag } from '../../shared/Surfaces'
-import { Key } from '../../shared/Key'
+import { Key, KeyLink } from '../../shared/Key'
 import { PageHead } from '../../shared/PageHead'
 import { TableSkeleton } from '../programs/TableSkeleton'
 import { ApproveDialog } from './ApproveDialog'
+import { ProposalPanel } from './ProposalPanel'
 import { TopicTable } from './TopicTable'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' })
@@ -51,12 +54,31 @@ export function StructureScreen({ programId }: { programId: string }) {
   const [edit, setEdit] = useState<Discipline[] | null>(null)
   const [approving, setApproving] = useState(false)
 
+  const disciplines = edit ?? version?.disciplines ?? []
+  const current = disciplines.find((discipline) => discipline.id === selected) ?? disciplines[0] ?? null
+
   const save = useSaveStructure(version?.id ?? '')
   const redistribute = useRedistribute(version?.id ?? '')
   const approve = useApproveStructure(version?.id ?? '')
+  const propose = usePropose(version?.id ?? '', current?.id ?? '')
+  const applyProposalRequest = useApplyProposal(version?.id ?? '')
 
-  const disciplines = edit ?? version?.disciplines ?? []
-  const current = disciplines.find((discipline) => discipline.id === selected) ?? disciplines[0] ?? null
+  const [proposalJobId, setProposalJobId] = useState<string | null>(null)
+  const [proposalOpen, setProposalOpen] = useState(false)
+  const [proposalError, setProposalError] = useState(false)
+
+  const proposalJob = useJob<{ proposalId: string }>(proposalJobId)
+  const proposalStatus = proposalJob.data?.status
+  const proposalRunning =
+    proposalJobId !== null && (proposalStatus === 'queued' || proposalStatus === 'running' || proposalJob.isPending)
+  const proposalFailed = proposalError || proposalJob.data?.status === 'failed' || proposalJob.isError
+
+  useEffect(() => {
+    if (proposalStatus === 'done') void queryClient.invalidateQueries({ queryKey: structureKey(programId) })
+  }, [proposalStatus, programId, queryClient])
+
+  const proposal = version?.proposals.find((entry) => entry.disciplineId === current?.id) ?? null
+  const showProposal = proposalOpen || proposalJobId !== null
   const hardWarnings = version?.warnings.filter((warning) => warning.severity === 'hard') ?? []
   const editable = version?.state === 'draft' && can('edit')
   const canEdit = version?.state === 'draft' && can('edit')
@@ -124,16 +146,46 @@ export function StructureScreen({ programId }: { programId: string }) {
     setApproving(false)
   }
 
+  const requestProposal = async (remark: string) => {
+    if (!version || !current) return
+    setProposalError(false)
+    setProposalOpen(true)
+    try {
+      const response = await propose.mutateAsync(remark.trim() || null)
+      setProposalJobId(response.jobId)
+    } catch {
+      setProposalError(true)
+    }
+  }
+
+  const applyProposalNow = async () => {
+    if (!proposal) return
+    await applyProposalRequest.mutateAsync({ proposalId: proposal.id })
+    setProposalOpen(false)
+    setProposalJobId(null)
+  }
+
+  const closeProposal = () => {
+    setProposalOpen(false)
+    setProposalJobId(null)
+    setProposalError(false)
+  }
+
   return (
     <>
       <PageHead
         title={title}
         meta={meta}
         actions={
-          version?.state === 'draft' && can('approve') ? (
-            <Key variant="primary" disabled={hardWarnings.length > 0} onClick={() => setApproving(true)}>
-              {t('approve.action')}
-            </Key>
+          version ? (
+            <>
+              <KeyLink to={`/programs/${programId}/schedule`}>{t('toSchedule')}</KeyLink>
+              {version.state === 'draft' && can('approve') ? (
+                <Key variant="primary" disabled={hardWarnings.length > 0} onClick={() => setApproving(true)}>
+                  {t('approve.action')}
+                </Key>
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -211,15 +263,28 @@ export function StructureScreen({ programId }: { programId: string }) {
             {current ? (
               <>
                 <div className="structure__head">
-                  <h2 className="structure__title">{current.name}</h2>
-                  <p className="structure__sub">
-                    {current.code}. {t('planLine', {
-                      lecture: current.plan.lecture,
-                      seminar: current.plan.seminar,
-                      practice: current.plan.practice,
-                      independent: current.plan.independent,
-                    })}
-                  </p>
+                  <div>
+                    <h2 className="structure__title">{current.name}</h2>
+                    <p className="structure__sub">
+                      {current.code}. {t('planLine', {
+                        lecture: current.plan.lecture,
+                        seminar: current.plan.seminar,
+                        practice: current.plan.practice,
+                        independent: current.plan.independent,
+                      })}
+                    </p>
+                  </div>
+                  {canEdit ? (
+                    <Key
+                      size="sm"
+                      onClick={() => {
+                        if (proposal) setProposalOpen(true)
+                        else void requestProposal('')
+                      }}
+                    >
+                      {proposal ? t('proposal.show') : t('proposal.ask')}
+                    </Key>
+                  ) : null}
                 </div>
 
                 <TopicTable
@@ -229,6 +294,19 @@ export function StructureScreen({ programId }: { programId: string }) {
                 />
 
                 <ReconcileBar discipline={current} />
+
+                {showProposal ? (
+                  <ProposalPanel
+                    proposal={proposal}
+                    discipline={current}
+                    running={proposalRunning}
+                    failed={proposalFailed}
+                    applying={applyProposalRequest.isPending}
+                    onApply={applyProposalNow}
+                    onRegenerate={requestProposal}
+                    onClose={closeProposal}
+                  />
+                ) : null}
 
                 {canEdit && edit === null ? (
                   <p className="structure__hint">{t('editHint')}</p>

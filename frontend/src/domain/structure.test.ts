@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanDiscipline } from './structure'
-import { buildDiscipline, computeWarnings, distribute, reconcile, redistributeDiscipline } from './structure'
+import { applyProposal, buildDiscipline, computeWarnings, distribute, reconcile, redistributeDiscipline } from './structure'
 
 const plan: PlanDiscipline = {
   id: 'disc-test',
@@ -51,6 +51,28 @@ describe('buildDiscipline', () => {
 
     const warnings = computeWarnings([discipline])
     expect(warnings.some((warning) => warning.severity === 'hard')).toBe(true)
+  })
+
+  it('предложение модели меняет веса, источник и пересобирает занятия', () => {
+    const discipline = buildDiscipline(plan)
+    const proposal = {
+      id: 'pr-1',
+      disciplineId: discipline.id,
+      model: 'mock',
+      promptVersion: 'v3',
+      remark: null,
+      createdAt: '2026-12-10T00:00:00Z',
+      topics: discipline.topics.map((topic, index) => ({
+        topicId: topic.id,
+        weight: index === 0 ? 5 : topic.weight,
+        rationale: 'причина',
+      })),
+    }
+
+    const applied = applyProposal(discipline, proposal)
+    expect(applied.topics[0].weight).toBe(5)
+    expect(applied.topics[0].source).toBe('model')
+    expect(reconcile(applied).lecture.diff).toBe(0)
   })
 
   it('перераспределение возвращает сверку к нулю', () => {

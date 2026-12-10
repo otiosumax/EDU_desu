@@ -54,8 +54,8 @@ export const demoPrograms: Program[] = [
     direction: '38.03.05',
     year: 2025,
     structure: { state: 'approved', updatedAt: '2026-12-01T08:15:00Z' },
-    schedule: { state: 'approved', updatedAt: '2026-12-01T10:00:00Z' },
-    updatedAt: '2026-12-01T10:00:00Z',
+    schedule: null,
+    updatedAt: '2026-12-01T08:15:00Z',
   },
   {
     id: 'p-7',

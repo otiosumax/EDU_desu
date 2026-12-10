@@ -156,7 +156,7 @@ export default function StyleGuide() {
               <span>{t('panels.graphiteTitle')}</span>
               <span>{t('panels.graphiteMeta')}</span>
             </div>
-            <pre className="proposal">{(t('panels.proposal', { returnObjects: true }) as string[]).join('\n')}</pre>
+            <pre className="proposal-code">{(t('panels.proposal', { returnObjects: true }) as string[]).join('\n')}</pre>
           </CutPanel>
         </div>
       </section>
